@@ -6,14 +6,6 @@
 
 using namespace std;
 
-const int TABLE_SIZE = 26;
-const string DATA_FILE = "dictionary.txt";
-
-struct Word {
-    string term;
-    string pos;
-    string meaning;
-    string example;
 };
 
 struct Node {
