@@ -464,6 +464,20 @@ void addWordUI(HashTable& ht) {
     }
 }
 
+void printMenu() {
+    cout << "\n================ TU DIEN TIN HOC (HASH TABLE + LINKED LIST) ================\n";
+    cout << "1. Them tu moi\n";
+    cout << "2. Tra cuu tu\n";
+    cout << "3. Sua thong tin tu\n";
+    cout << "4. Xoa tu khoi tu dien\n";
+    cout << "5. Hien thi danh sach tu theo chu cai (A-Z)\n";
+    cout << "6. Hien thi toan bo tu dien\n";
+    cout << "7. Luu tu dien ra file (dictionary.txt)\n";
+    cout << "8. Doc tu dien tu file (dictionary.txt)\n";
+    cout << "9. Nap du lieu mau thuat ngu tin hoc (20 tu)\n";
+    cout << "0. Thoat chuong trinh\n";
+    cout << "===========================================================================\n";
+}
 
 int main() {
     HashTable ht;
