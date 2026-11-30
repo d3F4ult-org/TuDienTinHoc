@@ -1,1 +1,13 @@
-
+insertWord(ht, w):
+    item = chuẩn hóa(w)
+    nếu không isValidTerm(item.term), hoặc item.meaning rỗng, hoặc có '|': trả về false
+    idx = getBucketIndex(item.term)
+    nếu findNode(ht, item.term) != NULL: trả về false      // chống trùng
+    newNode = nút mới(item)
+    nếu buckets[idx] == NULL hoặc item.term < buckets[idx].data.term:
+        newNode.next = buckets[idx]; buckets[idx] = newNode
+    ngược lại:
+        curr = buckets[idx]
+        trong khi curr.next != NULL và curr.next.data.term < item.term: curr = curr.next
+        newNode.next = curr.next; curr.next = newNode
+    trả về true
