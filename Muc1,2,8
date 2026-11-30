@@ -1,1 +1,317 @@
 
+//  TỪ ĐIỂN TIN HỌC (Anh - Việt)  -  Bảng băm 26 bucket (A-Z) + danh sách liên kết
+#include <iostream>
+#include <fstream>
+#include <sstream>
+#include <string>
+#include <cctype>
+using namespace std;
+
+// ---------------------------------------------------------------------
+// 1. Cấu trúc Word: một mục từ trong từ điển
+// ---------------------------------------------------------------------
+struct Word {
+    string english;     // từ tiếng Anh (khóa)
+    string type;        // loại từ: n, v, adj...
+    string vietnamese;  // nghĩa tiếng Việt
+};
+
+// ---------------------------------------------------------------------
+// 2. Cấu trúc Node: nút của danh sách liên kết đơn
+// ---------------------------------------------------------------------
+struct Node {
+    Word data;
+    Node* next;
+    Node(const Word& w) : data(w), next(NULL) {}
+};
+
+// ---------------------------------------------------------------------
+// Hàm tiện ích
+// ---------------------------------------------------------------------
+string toLowerStr(string s) {
+    for (size_t i = 0; i < s.size(); i++) s[i] = tolower((unsigned char)s[i]);
+    return s;
+}
+
+// Cắt khoảng trắng đầu/cuối chuỗi
+string trim(const string& s) {
+    size_t a = 0, b = s.size();
+    while (a < b && isspace((unsigned char)s[a])) a++;
+    while (b > a && isspace((unsigned char)s[b - 1])) b--;
+    return s.substr(a, b - a);
+}
+
+// Chuẩn hóa khóa: bỏ khoảng trắng thừa + đưa về chữ thường
+string normalize(const string& s) { return toLowerStr(trim(s)); }
+
+// ---------------------------------------------------------------------
+// 3. Cấu trúc HashTable: 26 bucket tương ứng chữ cái A-Z
+//    Mỗi bucket là một danh sách liên kết đơn, sắp xếp tăng dần theo từ
+//    (không phân biệt hoa/thường), không cho phép trùng từ.
+// ---------------------------------------------------------------------
+class HashTable {
+private:
+    static const int SIZE = 26;
+    Node* table[SIZE];
+    int count;
+
+    // Cấm sao chép: nếu sao chép nông, 2 bảng cùng trỏ vào một danh sách -> giải phóng 2 lần
+    HashTable(const HashTable&);
+    HashTable& operator=(const HashTable&);
+
+public:
+    HashTable() {
+        for (int i = 0; i < SIZE; i++) table[i] = NULL;
+        count = 0;
+    }
+    ~HashTable() { clear(); }
+
+    // Hàm băm: chữ cái đầu -> chỉ số 0..25 ('a'->0, ..., 'z'->25); không hợp lệ -> -1
+    int hash(const string& rawKey) const {
+        string key = trim(rawKey);
+        if (key.empty() || !isalpha((unsigned char)key[0])) return -1;
+        return tolower((unsigned char)key[0]) - 'a';
+    }
+
+    int size() const { return count; }
+
+    // Thêm từ mới (chèn đúng vị trí để bucket luôn có thứ tự). Trả về true nếu thành công
+    bool insert(Word w) {
+        w.english = trim(w.english);
+        w.type = trim(w.type);
+        w.vietnamese = trim(w.vietnamese);
+        int idx = hash(w.english);
+        if (idx < 0 || w.vietnamese.empty()) return false;
+        string key = normalize(w.english);
+
+        Node* prev = NULL;
+        Node* cur = table[idx];
+        while (cur != NULL && normalize(cur->data.english) < key) {
+            prev = cur;
+            cur = cur->next;
+        }
+        if (cur != NULL && normalize(cur->data.english) == key) return false; // trùng
+
+        Node* p = new Node(w);
+        p->next = cur;
+        if (prev == NULL) table[idx] = p;
+        else prev->next = p;
+        count++;
+        return true;
+    }
+
+    // Tìm từ; trả về con trỏ tới Node hoặc NULL
+    Node* search(const string& english) const {
+        int idx = hash(english);
+        if (idx < 0) return NULL;
+        string key = normalize(english);
+        for (Node* cur = table[idx]; cur != NULL; cur = cur->next) {
+            string k = normalize(cur->data.english);
+            if (k == key) return cur;
+            if (k > key) break; // bucket đã sắp xếp nên dừng sớm
+        }
+        return NULL;
+    }
+
+    // Xóa từ
+    bool remove(const string& english) {
+        int idx = hash(english);
+        if (idx < 0) return false;
+        string key = normalize(english);
+        Node* prev = NULL;
+        Node* cur = table[idx];
+        while (cur != NULL && normalize(cur->data.english) != key) {
+            prev = cur;
+            cur = cur->next;
+        }
+        if (cur == NULL) return false;
+        if (prev == NULL) table[idx] = cur->next;
+        else prev->next = cur->next;
+        delete cur;
+        count--;
+        return true;
+    }
+
+    // Sửa nghĩa / loại từ
+    bool update(const string& english, const string& newType, const string& newMeaning) {
+        Node* p = search(english);
+        if (p == NULL) return false;
+        p->data.type = newType;
+        p->data.vietnamese = newMeaning;
+        return true;
+    }
+
+    // Hiển thị một bucket
+    void displayBucket(char letter) const {
+        int idx = hash(string(1, letter));
+        if (idx < 0) { cout << "Ky tu khong hop le!\n"; return; }
+        cout << "--- Bucket " << (char)toupper(letter) << " ---\n";
+        if (table[idx] == NULL) { cout << "(trong)\n"; return; }
+        for (Node* cur = table[idx]; cur != NULL; cur = cur->next)
+            cout << "  " << cur->data.english << " (" << cur->data.type << "): "
+                 << cur->data.vietnamese << "\n";
+    }
+
+    // Hiển thị toàn bộ từ điển
+    void displayAll() const {
+        if (count == 0) { cout << "Tu dien rong.\n"; return; }
+        for (int i = 0; i < SIZE; i++)
+            if (table[i] != NULL) displayBucket((char)('a' + i));
+        cout << "Tong so tu: " << count << "\n";
+    }
+
+    // Thống kê số từ mỗi bucket
+    void statistics() const {
+        for (int i = 0; i < SIZE; i++) {
+            int n = 0;
+            for (Node* cur = table[i]; cur != NULL; cur = cur->next) n++;
+            cout << (char)('A' + i) << ": " << n << (i % 6 == 5 ? "\n" : "\t");
+        }
+        cout << "\nTong: " << count << "\n";
+    }
+
+    // Ghi file: mỗi dòng  english|type|vietnamese
+    bool saveToFile(const string& filename) const {
+        ofstream f(filename.c_str());
+        if (!f) return false;
+        for (int i = 0; i < SIZE; i++)
+            for (Node* cur = table[i]; cur != NULL; cur = cur->next)
+                f << cur->data.english << "|" << cur->data.type << "|"
+                  << cur->data.vietnamese << "\n";
+        return true;
+    }
+
+    // Đọc file; trả về số từ nạp được (-1 nếu không mở được file)
+    int loadFromFile(const string& filename) {
+        ifstream f(filename.c_str());
+        if (!f) return -1;
+        string line;
+        int n = 0;
+        while (getline(f, line)) {
+            if (!line.empty() && line[line.size() - 1] == '\r') line.erase(line.size() - 1);
+            stringstream ss(line);
+            Word w;
+            if (getline(ss, w.english, '|') && getline(ss, w.type, '|') &&
+                getline(ss, w.vietnamese)) {
+                if (insert(w)) n++;
+            }
+        }
+        return n;
+    }
+
+    // Giải phóng toàn bộ bộ nhớ
+    void clear() {
+        for (int i = 0; i < SIZE; i++) {
+            Node* cur = table[i];
+            while (cur != NULL) {
+                Node* next = cur->next;
+                delete cur;
+                cur = next;
+            }
+            table[i] = NULL;
+        }
+        count = 0;
+    }
+};
+
+// ---------------------------------------------------------------------
+// Dữ liệu mẫu ban đầu
+// ---------------------------------------------------------------------
+void loadSampleData(HashTable& dict) {
+    Word data[] = {
+        {"algorithm", "n", "thuat toan"},
+        {"array", "n", "mang"},
+        {"binary", "adj", "nhi phan"},
+        {"compiler", "n", "trinh bien dich"},
+        {"database", "n", "co so du lieu"},
+        {"hash", "n", "bam, bang bam"},
+        {"stack", "n", "ngan xep"},
+        {"queue", "n", "hang doi"},
+        {"pointer", "n", "con tro"},
+        {"variable", "n", "bien"},
+        {"function", "n", "ham"},
+        {"loop", "n", "vong lap"}
+    };
+    for (size_t i = 0; i < sizeof(data) / sizeof(data[0]); i++) dict.insert(data[i]);
+}
+
+// ---------------------------------------------------------------------
+// Giao diện menu
+// ---------------------------------------------------------------------
+void showMenu() {
+    cout << "\n===== TU DIEN TIN HOC (ANH - VIET) =====\n"
+         << "1. Them tu\n"
+         << "2. Tra cuu tu\n"
+         << "3. Sua nghia tu\n"
+         << "4. Xoa tu\n"
+         << "5. Hien thi theo chu cai\n"
+         << "6. Hien thi toan bo\n"
+         << "7. Thong ke so tu moi bucket\n"
+         << "8. Luu ra file\n"
+         << "9. Doc tu file\n"
+         << "0. Thoat\n"
+         << "Chon: ";
+}
+
+int main() {
+    HashTable dict;
+    loadSampleData(dict);
+    const string FILE_NAME = "tudien.txt";
+
+    int choice;
+    do {
+        showMenu();
+        if (!(cin >> choice)) {
+            if (cin.eof()) break;          // hết dữ liệu nhập
+            cin.clear();                   // nhập chữ thay vì số -> bỏ qua, hỏi lại
+            cin.ignore(1000, '\n');
+            choice = -1;
+            continue;
+        }
+        cin.ignore(1000, '\n');
+
+        if (choice == 1) {
+            Word w;
+            cout << "Tu tieng Anh: ";   getline(cin, w.english);
+            cout << "Loai tu: ";        getline(cin, w.type);
+            cout << "Nghia tieng Viet: "; getline(cin, w.vietnamese);
+            cout << (dict.insert(w) ? "Them thanh cong.\n"
+                                    : "That bai (tu da ton tai hoac khong hop le).\n");
+        } else if (choice == 2) {
+            string key;
+            cout << "Nhap tu can tra: "; getline(cin, key);
+            Node* p = dict.search(key);
+            if (p) cout << p->data.english << " (" << p->data.type << "): "
+                        << p->data.vietnamese << "\n";
+            else cout << "Khong tim thay.\n";
+        } else if (choice == 3) {
+            string key, t, m;
+            cout << "Tu can sua: "; getline(cin, key);
+            cout << "Loai tu moi: "; getline(cin, t);
+            cout << "Nghia moi: "; getline(cin, m);
+            cout << (dict.update(key, t, m) ? "Da cap nhat.\n" : "Khong tim thay.\n");
+        } else if (choice == 4) {
+            string key;
+            cout << "Tu can xoa: "; getline(cin, key);
+            cout << (dict.remove(key) ? "Da xoa.\n" : "Khong tim thay.\n");
+        } else if (choice == 5) {
+            char c;
+            cout << "Nhap chu cai: "; cin >> c; cin.ignore(1000, '\n');
+            dict.displayBucket(c);
+        } else if (choice == 6) {
+            dict.displayAll();
+        } else if (choice == 7) {
+            dict.statistics();
+        } else if (choice == 8) {
+            cout << (dict.saveToFile(FILE_NAME) ? "Da luu vao " + FILE_NAME + "\n"
+                                                : "Loi ghi file!\n");
+        } else if (choice == 9) {
+            int n = dict.loadFromFile(FILE_NAME);
+            if (n < 0) cout << "Khong mo duoc file " << FILE_NAME << "\n";
+            else cout << "Da nap them " << n << " tu.\n";
+        }
+    } while (choice != 0);
+
+    cout << "Tam biet!\n";
+    return 0;
+}
