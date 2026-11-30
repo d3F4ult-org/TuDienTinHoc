@@ -1,3 +1,43 @@
+Node* findNode(const HashTable& ht, const string& rawTerm, int& outIndex) {
+    string key = toLowerStr(trim(rawTerm));
+    outIndex = getBucketIndex(key);
+    if (outIndex < 0 || outIndex >= TABLE_SIZE) return NULL;
+
+    Node* curr = ht.buckets[outIndex];
+    while (curr != NULL) {
+        if (curr->data.term == key) {
+            return curr;
+        }
+        curr = curr->next;
+    }
+    return NULL;
+}
+
+bool insertWord(HashTable& ht, const Word& w, bool silent = false) {
+    Word item;
+    item.term = toLowerStr(trim(w.term));
+    item.pos = trim(w.pos);
+    item.meaning = trim(w.meaning);
+    item.example = trim(w.example);
+
+    if (!isValidTerm(item.term)) {
+        if (!silent) {
+            cout << "[Loi] Tu khong hop le! Phai bat dau bang chu cai a-z va khong chua ky tu dac biet la.\n";
+        }
+        return false;
+    }
+    if (item.meaning.empty()) {
+        if (!silent) {
+            cout << "[Loi] Nghia tieng Viet khong duoc de trong.\n";
+        }
+        return false;
+    }
+    if (hasPipeChar(item.term) || hasPipeChar(item.pos) || hasPipeChar(item.meaning) || hasPipeChar(item.example)) {
+        if (!silent) {
+            cout << "[Loi] Khong duoc nhap ky tu '|'.\n";
+        }
+        return false;
+    }
 void printWordDetail(const Word& w) {
     cout << "----------------------------------------\n";
     cout << "Tu vung : " << w.term;
